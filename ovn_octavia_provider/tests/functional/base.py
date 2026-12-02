@@ -196,9 +196,21 @@ class TestOvnOctaviaBase(base.TestOVNFunctionalBase,
         m_listener.admin_state_up = admin_state_up
         return m_listener
 
-    def _get_loadbalancers(self):
+    @property
+    def _provider_nb_api(self):
+        # NOTE(froyo): self.nb_api is the Neutron IDL, a connection of its own
+        # (see the ovsdb_connection reset in setUp). ovsdb-server sends a
+        # client the updates of its transaction before the reply, so the IDL
+        # the provider writes through already holds its changes once they
+        # are reported to Octavia, while self.nb_api may still lag behind.
+        # Read what the provider wrote through its own IDL, and what Neutron
+        # wrote through self.nb_api.
+        return self.ovn_driver._ovn_helper.ovn_nbdb_api
+
+    def _get_loadbalancers(self, nb_api=None):
+        nb_api = nb_api or self._provider_nb_api
         lbs = []
-        for lb in self.nb_api.tables['Load_Balancer'].rows.values():
+        for lb in nb_api.tables['Load_Balancer'].rows.values():
             external_ids = dict(lb.external_ids)
             # Skip load balancers used by port forwarding plugin
             if external_ids.get(ovn_const.OVN_DEVICE_OWNER_EXT_ID_KEY) == (
@@ -221,7 +233,7 @@ class TestOvnOctaviaBase(base.TestOVNFunctionalBase,
         return lbs
 
     def _get_loadbalancer_id(self, lb_name):
-        for lb in self.nb_api.tables['Load_Balancer'].rows.values():
+        for lb in self._provider_nb_api.tables['Load_Balancer'].rows.values():
             if lb.name == lb_name:
                 return lb.uuid
 
@@ -245,7 +257,7 @@ class TestOvnOctaviaBase(base.TestOVNFunctionalBase,
                 raise Exception("Expected LB %s for protocol %s "
                                 "not found in observed_lbs" % (
                                     expected_lb.get('name'),
-                                    expected_lb.get('proto')))
+                                    expected_lb.get('protocol')))
 
     def _is_lb_associated_to_ls(self, lb_name, ls_name):
         return self._is_lb_associated_to_tab(
@@ -257,7 +269,7 @@ class TestOvnOctaviaBase(base.TestOVNFunctionalBase,
 
     def _is_lb_associated_to_tab(self, table, lb_name, ls_name):
         lb_uuid = self._get_loadbalancer_id(lb_name)
-        for ls in self.nb_api.tables[table].rows.values():
+        for ls in self._provider_nb_api.tables[table].rows.values():
             if ls.name == ls_name:
                 ls_lbs = [lb.uuid for lb in ls.load_balancer]
                 return lb_uuid in ls_lbs

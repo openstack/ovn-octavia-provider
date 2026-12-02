@@ -244,8 +244,9 @@ class TestOvnOctaviaProviderAgent(ovn_base.TestOvnOctaviaBase):
                 'floating_ip_address': '100.0.0.20',
                 'port_id': vip_port['id']}})
 
-        # Validate if FIP is stored as VIP in LB
-        lbs = self._get_loadbalancers()
+        # Validate if FIP is stored as VIP in LB. Neutron writes it, so read
+        # it through the Neutron IDL.
+        lbs = self._get_loadbalancers(nb_api=self.nb_api)
         expected_vips = {
             '%s:80' % vip_port['fixed_ips'][0]['ip_address']: '10.0.0.10:80',
             '100.0.0.20:80': '10.0.0.10:80'}
@@ -336,8 +337,9 @@ class TestOvnOctaviaProviderAgent(ovn_base.TestOvnOctaviaBase):
                 'floating_ip_address': '100.0.0.20',
                 'port_id': vipaddi_vip_port['id']}})
 
-        # Validate if FIP is stored as VIP in LB
-        lbs = self._get_loadbalancers()
+        # Validate if FIP is stored as VIP in LB. Neutron writes it, so read
+        # it through the Neutron IDL.
+        lbs = self._get_loadbalancers(nb_api=self.nb_api)
         expected_vips = {
             '%s:80' % vip_port['fixed_ips'][0]['ip_address']: '10.0.0.10:80',
             '%s:80' % vipaddi_vip_port['fixed_ips'][0]['ip_address']:
